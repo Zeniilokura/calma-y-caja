@@ -1,0 +1,2227 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calma & Caja — Control de Gastos y Ahorro con IA</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Plus Jakarta Sans & Fraunces -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: {
+              50: '#FFFDF9',
+              100: '#F7EFE5',
+              200: '#EFE3D3',
+              300: '#E3D1BA',
+            },
+            latte: {
+              300: '#DFC5A7',
+              400: '#D6B898',
+              500: '#C4A07A',
+            },
+            espresso: {
+              600: '#7D604E',
+              700: '#6B5041',
+              800: '#5C4335',
+              900: '#453126',
+            }
+          },
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            serif: ['"Fraunces"', 'Georgia', 'serif'],
+          },
+          boxShadow: {
+            soft: '0 10px 30px -8px rgba(92, 67, 53, 0.12)',
+            card: '0 4px 16px -2px rgba(92, 67, 53, 0.06)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #E8DAC8;
+      color: #453126;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Ocultar scrollbar manteniendo desplazamiento fluido */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Animación suave de entrada */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-view {
+      animation: fadeSlideUp 0.25s ease-out forwards;
+    }
+
+    /* Estilo de barra de progreso suave */
+    .progress-fill {
+      transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center sm:py-6 sm:px-4">
+
+  <!-- Contenedor tipo App Móvil Elegante en Escritorio / Fluido en Móvil -->
+  <div id="app-shell" class="w-full sm:max-w-[440px] min-h-screen sm:min-h-[840px] sm:max-h-[880px] bg-cream-50 sm:rounded-[38px] sm:border-[6px] sm:border-espresso-800/15 shadow-soft flex flex-col relative overflow-hidden">
+
+    <!-- Barra de estado superior decorativa estilo editorial -->
+    <header id="top-bar" class="hidden px-6 pt-4 pb-2 bg-cream-50/95 backdrop-blur-sm z-20 flex items-center justify-between border-b border-cream-200/70">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-full bg-cream-100 border border-latte-400/50 flex items-center justify-center text-espresso-800">
+          <i data-lucide="coffee" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <span class="font-serif font-bold text-base text-espresso-800 tracking-tight">Calma & Caja</span>
+          <p id="header-subtitle" class="text-[11px] text-espresso-600 leading-none">Presupuesto mensual: <strong id="header-budget-remaining">642,50 €</strong> libres</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button onclick="openBudgetModal()" title="Ajustar presupuesto mensual" class="p-2 rounded-full bg-cream-100 hover:bg-cream-200 text-espresso-800 transition">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+        </button>
+        <button onclick="resetDemoData()" title="Restaurar datos demo" class="p-2 rounded-full bg-cream-100 hover:bg-cream-200 text-espresso-800 transition">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Notificación Toast Flotante (sin alert()) -->
+    <div id="toast-container" class="pointer-events-none fixed sm:absolute top-16 left-4 right-4 z-50 flex flex-col items-center gap-2"></div>
+
+    <!-- =========================================================
+         VISTA 0: PANTALLA DE BIENVENIDA ("Brew & Browse" -> "Calma & Caja")
+         ========================================================= -->
+    <section id="view-welcome" class="flex-1 bg-cream-100 flex flex-col justify-between px-8 py-12 animate-view">
+      <div class="flex items-center justify-between text-xs font-semibold text-espresso-700/70">
+        <span>Finanzas serenas</span>
+        <span>IA integrada</span>
+      </div>
+
+      <div class="flex flex-col items-center text-center my-auto">
+        <!-- Ilustración editorial libro abierto + taza de café financiera -->
+        <div class="w-36 h-36 rounded-[32px] bg-cream-50/70 border border-latte-400/40 flex items-center justify-center mb-6 shadow-card">
+          <svg viewBox="0 0 120 120" class="w-24 h-24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Vapor suave -->
+            <path d="M54 26C54 21 59 19 59 14" stroke="#5C4335" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M66 28C66 23 71 21 71 16" stroke="#D6B898" stroke-width="3.5" stroke-linecap="round"/>
+            <!-- Páginas de libreta -->
+            <path d="M22 44C36 40 50 43 60 50C70 43 84 40 98 44V86C84 82 70 85 60 92C50 85 36 82 22 86V44Z" fill="#D6B898" fill-opacity="0.65"/>
+            <path d="M18 48V89C34 85 49 88 60 95C71 88 86 85 102 89V48" stroke="#5C4335" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Taza central -->
+            <path d="M43 44H77V56C77 65.3888 69.3888 73 60 73C50.6112 73 43 65.3888 43 56V44Z" fill="#5C4335"/>
+            <path d="M77 48H82C85.3137 48 88 50.6863 88 54C88 57.3137 85.3137 60 82 60H77" stroke="#5C4335" stroke-width="4" stroke-linecap="round"/>
+            <!-- Moneda/detalle sutil -->
+            <circle cx="60" cy="57" r="4" fill="#F7EFE5"/>
+          </svg>
+        </div>
+
+        <h1 class="font-serif text-3xl font-bold text-espresso-800 tracking-tight mb-2">Calma & Caja</h1>
+        <p class="text-sm text-espresso-600 max-w-[260px] leading-relaxed">
+          Controla tus gastos, escanea tiquets al instante y haz crecer tus planes de ahorro sin estrés.
+        </p>
+
+        <!-- Píldoras resumen rápido -->
+        <div class="grid grid-cols-3 gap-2.5 w-full mt-8">
+          <div class="bg-cream-50/90 rounded-2xl p-3 border border-cream-300/60">
+            <p class="text-[11px] text-espresso-600">Gasto mes</p>
+            <p id="welcome-spent" class="text-sm font-bold text-espresso-800 mt-0.5">857,50 €</p>
+          </div>
+          <div class="bg-cream-50/90 rounded-2xl p-3 border border-cream-300/60">
+            <p class="text-[11px] text-espresso-600">Ahorrado</p>
+            <p id="welcome-saved" class="text-sm font-bold text-espresso-800 mt-0.5">3.290 €</p>
+          </div>
+          <div class="bg-cream-50/90 rounded-2xl p-3 border border-cream-300/60">
+            <p class="text-[11px] text-espresso-600">Reglas tiquet</p>
+            <p id="welcome-rules" class="text-sm font-bold text-espresso-800 mt-0.5">8 tiendas</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <button onclick="enterApp()" class="w-full py-4 px-6 rounded-full bg-espresso-800 hover:bg-espresso-900 active:scale-[0.99] text-cream-50 font-semibold text-sm shadow-card transition flex items-center justify-center gap-2">
+          <span>Entrar a mis finanzas</span>
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+        <div class="w-28 h-1 bg-espresso-800/20 rounded-full mx-auto"></div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         CONTENEDOR PRINCIPAL DE VISTAS INTERNAS
+         ========================================================= -->
+    <main id="main-content" class="hidden flex-1 overflow-y-auto no-scrollbar pb-24">
+
+      <!-- -------------------------------------------------------
+           VISTA 1: EXPLORAR (Inicio / Gastos y Planes)
+           ------------------------------------------------------- -->
+      <section id="view-explore" class="px-5 pt-4 space-y-5 animate-view">
+        <!-- Barra de búsqueda superior + Filtro (inspirada en wireframe 4 y 6) -->
+        <div class="flex items-center gap-2">
+          <div class="flex-1 flex items-center bg-cream-100 rounded-full px-3.5 py-2.5 border border-cream-200 focus-within:border-espresso-800/40 transition">
+            <i data-lucide="search" class="w-4 h-4 text-espresso-600 mr-2 shrink-0"></i>
+            <input
+              id="explore-search"
+              type="text"
+              placeholder="Buscar comercio, tiquet, plan..."
+              oninput="handleSearchInput(this.value)"
+              class="bg-transparent w-full text-sm text-espresso-900 placeholder-espresso-600/60 focus:outline-none"
+            />
+            <button id="clear-search-btn" onclick="clearSearch()" class="hidden p-1 rounded-full hover:bg-cream-200 text-espresso-700" aria-label="Limpiar búsqueda">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <button onclick="switchTab('filters')" class="relative p-3 rounded-full bg-cream-100 hover:bg-cream-200 border border-cream-200 text-espresso-800 transition shrink-0" title="Filtros avanzados">
+            <i data-lucide="filter" class="w-4 h-4"></i>
+            <span id="filter-badge" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full bg-espresso-800 text-cream-50 text-[10px] font-bold flex items-center justify-center">0</span>
+          </button>
+        </div>
+
+        <!-- Tarjeta Resumen Mensual Calma -->
+        <div class="bg-cream-100 rounded-[26px] p-4 border border-cream-200/80 shadow-card">
+          <div class="flex items-start justify-between mb-3">
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-espresso-600">Balance del mes</span>
+              <div class="flex items-baseline gap-2 mt-0.5">
+                <h2 id="summary-spent" class="font-serif text-2xl font-bold text-espresso-800">857,50 €</h2>
+                <span id="summary-budget-label" class="text-xs text-espresso-600">de 1.500 €</span>
+              </div>
+            </div>
+            <button onclick="switchTab('scan')" class="px-3.5 py-2 rounded-full bg-espresso-800 hover:bg-espresso-900 text-cream-50 text-xs font-semibold flex items-center gap-1.5 transition">
+              <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
+              <span>Tiquet / Gasto</span>
+            </button>
+          </div>
+          <div class="w-full h-2.5 bg-cream-200 rounded-full overflow-hidden">
+            <div id="summary-progress-bar" class="progress-fill h-full bg-espresso-800 rounded-full" style="width: 57%"></div>
+          </div>
+          <div class="flex items-center justify-between mt-2 text-[11px] text-espresso-600">
+            <span id="summary-daily-margin">Margen diario cómodo: <strong>29,20 €/día</strong></span>
+            <span id="summary-saved-total" class="font-semibold text-espresso-800">Ahorro activo: 3.290 €</span>
+          </div>
+        </div>
+
+        <!-- Carrusel Horizontal de Planes de Ahorro Activos (Wireframe 2 & 3) -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="font-serif font-bold text-base text-espresso-800">Planes de ahorro activos</h3>
+            <button onclick="switchTab('plans')" class="text-xs font-semibold text-espresso-700 hover:text-espresso-900 flex items-center gap-1">
+              <span>Ver todos</span>
+              <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <div id="explore-plans-carousel" class="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+            <!-- Renderizado dinámico JS -->
+          </div>
+        </div>
+
+        <!-- Lista de Últimos Gastos y Tiquets (Wireframe 3 & 4) -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <div class="flex items-center gap-2">
+              <h3 class="font-serif font-bold text-base text-espresso-800">Últimos gastos y tiquets</h3>
+              <span id="expenses-count-pill" class="px-2 py-0.5 rounded-full bg-cream-200 text-espresso-800 text-[11px] font-semibold">0</span>
+            </div>
+            <button id="reset-filters-inline" onclick="resetFilters()" class="hidden text-xs font-semibold text-espresso-700 underline">
+              Limpiar filtros
+            </button>
+          </div>
+          <div id="explore-expenses-list" class="space-y-2.5">
+            <!-- Renderizado dinámico JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- -------------------------------------------------------
+           VISTA 2: FILTROS DEDICADOS (Inspirada en Wireframe 6: "Search filter")
+           ------------------------------------------------------- -->
+      <section id="view-filters" class="hidden px-5 pt-4 space-y-5 animate-view">
+        <div class="flex items-center justify-between">
+          <button onclick="switchTab('explore')" class="p-2 rounded-full bg-cream-100 text-espresso-800">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          </button>
+          <h2 class="font-serif font-bold text-lg text-espresso-800">Search & Filtros</h2>
+          <button onclick="resetFilters()" class="text-xs font-semibold text-espresso-600 hover:text-espresso-900">Reiniciar</button>
+        </div>
+
+        <!-- Categorías con checkboxes estilo wireframe -->
+        <div class="bg-cream-100 rounded-[24px] p-4 border border-cream-200 space-y-3">
+          <p class="text-xs font-bold uppercase tracking-wider text-espresso-700">Categorías</p>
+          <div id="filter-categories-list" class="space-y-2.5">
+            <!-- Checkboxes generados por JS -->
+          </div>
+        </div>
+
+        <!-- Origen / Confianza del Tiquet -->
+        <div class="bg-cream-100 rounded-[24px] p-4 border border-cream-200 space-y-3">
+          <p class="text-xs font-bold uppercase tracking-wider text-espresso-700">Procedencia del tiquet</p>
+          <div id="filter-confidence-list" class="space-y-2.5">
+            <!-- Checkboxes generados por JS -->
+          </div>
+        </div>
+
+        <!-- Método de pago -->
+        <div class="bg-cream-100 rounded-[24px] p-4 border border-cream-200 space-y-3">
+          <p class="text-xs font-bold uppercase tracking-wider text-espresso-700">Método de pago</p>
+          <div id="filter-payment-list" class="space-y-2.5">
+            <!-- Checkboxes generados por JS -->
+          </div>
+        </div>
+
+        <button onclick="applyFilters()" class="w-full py-4 rounded-full bg-espresso-800 hover:bg-espresso-900 text-cream-50 font-semibold text-sm shadow-card transition">
+          Aplicar filtros
+        </button>
+      </section>
+
+      <!-- -------------------------------------------------------
+           VISTA 3: ESCANEAR TIQUET / CÓDIGO DE BARRAS / IA (PRIORIDAD)
+           ------------------------------------------------------- -->
+      <section id="view-scan" class="hidden px-5 pt-4 space-y-4 animate-view">
+        <div>
+          <h2 class="font-serif font-bold text-xl text-espresso-800">Registrar gasto o tiquet</h2>
+          <p class="text-xs text-espresso-600 mt-0.5">Identifica automáticamente el comercio por código de barras, referencia o foto.</p>
+        </div>
+
+        <!-- Selector de 3 modos -->
+        <div class="grid grid-cols-3 gap-1.5 p-1.5 bg-cream-100 rounded-2xl border border-cream-200">
+          <button id="scan-mode-btn-code" onclick="setScanMode('code')" class="scan-mode-btn py-2 px-2 rounded-xl text-xs font-semibold bg-espresso-800 text-cream-50 transition">
+            Código / Ref
+          </button>
+          <button id="scan-mode-btn-photo" onclick="setScanMode('photo')" class="scan-mode-btn py-2 px-2 rounded-xl text-xs font-semibold text-espresso-700 hover:bg-cream-200/60 transition">
+            Foto Tiquet
+          </button>
+          <button id="scan-mode-btn-nlp" onclick="setScanMode('nlp')" class="scan-mode-btn py-2 px-2 rounded-xl text-xs font-semibold text-espresso-700 hover:bg-cream-200/60 transition">
+            Frase IA
+          </button>
+        </div>
+
+        <!-- MODO A: Por Código de Barras / Referencia / Texto de Tiquet -->
+        <div id="scan-panel-code" class="bg-cream-100 rounded-[26px] p-4 border border-cream-200 space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-espresso-800 mb-1.5">Código de barras (EAN/QR), NIF/CIF o texto del tiquet</label>
+            <textarea
+              id="barcode-ref-input"
+              rows="3"
+              placeholder="Ej: 8480000123456 · NIF B87654321 · Tiquet #T-4092 Total 24,80 €..."
+              class="w-full rounded-2xl bg-cream-50 border border-cream-300 p-3 text-sm text-espresso-900 placeholder-espresso-600/50 focus:outline-none focus:border-espresso-800"
+            ></textarea>
+          </div>
+
+          <!-- 3 Botones de Tiquets de Prueba Listos con 1 Clic -->
+          <div>
+            <p class="text-[11px] font-semibold text-espresso-700 mb-1.5">Tiquets de prueba listos con 1 clic:</p>
+            <div class="grid grid-cols-1 gap-1.5">
+              <button type="button" onclick="loadSampleReceipt('supermarket')" class="text-left px-3 py-2 rounded-xl bg-cream-50 hover:bg-cream-200/70 border border-cream-300/70 text-xs flex items-center justify-between transition">
+                <span class="font-medium text-espresso-800">1. Código EAN Supermercado (Mercadona)</span>
+                <span class="text-[11px] text-espresso-600 font-mono">8480000451209</span>
+              </button>
+              <button type="button" onclick="loadSampleReceipt('pharmacy')" class="text-left px-3 py-2 rounded-xl bg-cream-50 hover:bg-cream-200/70 border border-cream-300/70 text-xs flex items-center justify-between transition">
+                <span class="font-medium text-espresso-800">2. Referencia + NIF Farmacia Central</span>
+                <span class="text-[11px] text-espresso-600 font-mono">NIF B64219801</span>
+              </button>
+              <button type="button" onclick="loadSampleReceipt('unknown')" class="text-left px-3 py-2 rounded-xl bg-cream-50 hover:bg-cream-200/70 border border-cream-300/70 text-xs flex items-center justify-between transition">
+                <span class="font-medium text-espresso-800">3. Tiquet nuevo sin catalogar (IA infiere)</span>
+                <span class="text-[11px] text-espresso-600 font-mono">REF #OBR-882</span>
+              </button>
+            </div>
+          </div>
+
+          <button onclick="analyzeCodeOrReference()" class="w-full py-3.5 rounded-full bg-espresso-800 hover:bg-espresso-900 text-cream-50 font-semibold text-sm flex items-center justify-center gap-2 transition">
+            <i data-lucide="scan-barcode" class="w-4 h-4"></i>
+            <span>Identificar procedencia y extraer</span>
+          </button>
+        </div>
+
+        <!-- MODO B: Subir / Foto de Tiquet con BarcodeDetector + Gemini Vision -->
+        <div id="scan-panel-photo" class="hidden bg-cream-100 rounded-[26px] p-4 border border-cream-200 space-y-3.5">
+          <label for="receipt-image-input" class="block cursor-pointer rounded-2xl border-2 border-dashed border-latte-400 bg-cream-50/80 hover:bg-cream-50 p-6 text-center transition">
+            <div class="w-12 h-12 rounded-2xl bg-latte-400/30 text-espresso-800 flex items-center justify-center mx-auto mb-2">
+              <i data-lucide="camera" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-semibold text-espresso-800">Subir foto o hacer captura del tiquet</p>
+            <p class="text-xs text-espresso-600 mt-1">Detecta códigos de barras/QR y lee comercio, NIF, fecha e importe con IA</p>
+            <input id="receipt-image-input" type="file" accept="image/*" capture="environment" onchange="handleReceiptImageUpload(event)" class="hidden" />
+          </label>
+
+          <div id="receipt-preview-box" class="hidden space-y-2">
+            <img id="receipt-preview-img" src="" alt="Vista previa tiquet" class="w-full max-h-48 object-contain rounded-2xl bg-espresso-900/5 border border-cream-300" />
+            <p id="barcode-detector-status" class="text-xs text-espresso-700 font-medium"></p>
+          </div>
+        </div>
+
+        <!-- MODO C: Registro Rápido en Lenguaje Natural -->
+        <div id="scan-panel-nlp" class="hidden bg-cream-100 rounded-[26px] p-4 border border-cream-200 space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-espresso-800 mb-1.5">Describe tu gasto con tus palabras</label>
+            <input
+              id="nlp-expense-input"
+              type="text"
+              placeholder="Ej: Ayer 16,50 € café y merienda en La Tahona con tarjeta"
+              class="w-full rounded-2xl bg-cream-50 border border-cream-300 p-3.5 text-sm text-espresso-900 placeholder-espresso-600/50 focus:outline-none focus:border-espresso-800"
+            />
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="document.getElementById('nlp-expense-input').value='Ayer 16,50 € café y merienda en La Tahona con tarjeta'" class="px-2.5 py-1 rounded-full bg-cream-50 border border-cream-300 text-[11px] text-espresso-700 hover:bg-cream-200">
+              "16,50 € café en La Tahona..."
+            </button>
+            <button type="button" onclick="document.getElementById('nlp-expense-input').value='Hoy 42,30 € compra semanal en Bonpreu con Apple Pay'" class="px-2.5 py-1 rounded-full bg-cream-50 border border-cream-300 text-[11px] text-espresso-700 hover:bg-cream-200">
+              "42,30 € compra en Bonpreu..."
+            </button>
+          </div>
+          <button onclick="analyzeNaturalLanguageExpense()" class="w-full py-3.5 rounded-full bg-espresso-800 hover:bg-espresso-900 text-cream-50 font-semibold text-sm flex items-center justify-center gap-2 transition">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span>Interpretar con IA</span>
+          </button>
+        </div>
+
+        <!-- Indicador de carga de análisis -->
+        <div id="scan-loading" class="hidden bg-cream-100 rounded-2xl p-4 border border-cream-200 flex items-center gap-3">
+          <div class="w-5 h-5 border-2 border-espresso-800 border-t-transparent rounded-full animate-spin shrink-0"></div>
+          <p class="text-xs font-medium text-espresso-800">Analizando código, referencias y datos del tiquet...</p>
+        </div>
+
+        <!-- TARJETA DE REVISIÓN Y CONFIRMACIÓN DE PROCEDENCIA DEL TIQUET -->
+        <div id="receipt-review-card" class="hidden bg-cream-100 rounded-[28px] p-5 border-2 border-latte-400 shadow-card space-y-4 animate-view">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-espresso-600">Revisión del tiquet</span>
+              <h3 class="font-serif font-bold text-lg text-espresso-800 leading-tight">Confirma antes de guardar</h3>
+            </div>
+            <span id="review-confidence-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-espresso-800 text-cream-50 shrink-0">
+              Confirmado
+            </span>
+          </div>
+
+          <!-- Bloque técnico de procedencia / código -->
+          <div class="bg-cream-50 rounded-2xl p-3 border border-cream-300/80 space-y-1.5 text-xs">
+            <div class="flex justify-between">
+              <span class="text-espresso-600">Procedencia / Cadena:</span>
+              <span id="review-origin-chain" class="font-semibold text-espresso-800">—</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-espresso-600">Código / Referencia:</span>
+              <span id="review-code-ref" class="font-mono font-semibold text-espresso-800">—</span>
+            </div>
+            <div id="review-reasoning-box" class="text-[11px] text-espresso-600 pt-1 border-t border-cream-200">
+              —
+            </div>
+          </div>
+
+          <!-- Campos editables -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="col-span-2">
+              <label class="block text-[11px] font-semibold text-espresso-700 mb-1">Comercio / Establecimiento</label>
+              <input id="review-merchant" type="text" class="w-full rounded-xl bg-cream-50 border border-cream-300 px-3 py-2 text-sm font-semibold text-espresso-900" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-espresso-700 mb-1">Importe (€)</label>
+              <input id="review-amount" type="number" step="0.01" class="w-full rounded-xl bg-cream-50 border border-cream-300 px-3 py-2 text-sm font-bold text-espresso-900" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-espresso-700 mb-1">Fecha</label>
+              <input id="review-date" type="date" class="w-full rounded-xl bg-cream-50 border border-cream-300 px-3 py-2 text-sm text-espresso-900" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-espresso-700 mb-1">Categoría</label>
+              <select id="review-category" class="w-full rounded-xl bg-cream-50 border border-cream-300 px-3 py-2 text-sm text-espresso-900">
+                <option value="Café y Comida">Café y Comida</option>
+                <option value="Supermercado">Supermercado</option>
+                <option value="Hogar">Hogar</option>
+                <option value="Transporte">Transporte</option>
+                <option value="Ocio">Ocio</option>
+                <option value="Farmacia">Farmacia</option>
+                <option value="Suscripciones">Suscripciones</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-espresso-700 mb-1">Método de pago</label>
+              <select id="review-payment" class="w-full rounded-xl bg-cream-50 border border-cream-300 px-3 py-2 text-sm text-espresso-900">
+                <option value="Tarjeta">Tarjeta</option>
+                <option value="Apple Pay / Móvil">Apple Pay / Móvil</option>
+                <option value="Efectivo">Efectivo</option>
+                <option value="Domiciliado">Domiciliado</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Interruptor: Recordar siempre este código/referencia para este comercio -->
+          <label class="flex items-start gap-3 p-3 rounded-2xl bg-cream-50 border border-cream-300 cursor-pointer">
+            <input id="review-remember-rule" type="checkbox" checked class="mt-0.5 w-4 h-4 accent-[#5C4335] rounded" />
+            <div class="text-xs">
+              <span class="font-semibold text-espresso-800 block">Recordar siempre este código/referencia para este comercio</span>
+              <span class="text-[11px] text-espresso-600">Se guardará en tu catálogo local para reconocer futuros tiquets al instante.</span>
+            </div>
+          </label>
+
+          <div class="flex gap-2.5">
+            <button type="button" onclick="cancelReceiptReview()" class="flex-1 py-3 rounded-full bg-cream-200 hover:bg-cream-300 text-espresso-800 font-semibold text-xs transition">
+              Descartar
+            </button>
+            <button type="button" onclick="confirmAndSaveReceipt()" class="flex-[2] py-3 rounded-full bg-espresso-800 hover:bg-espresso-900 text-cream-50 font-semibold text-xs shadow-card transition">
+              Guardar gasto y regla
+            </button>
+          </div>
+        </div>
+
+        <!-- Catálogo de Reglas Aprendidas -->
+        <div class="bg-cream-100 rounded-[24px] p-4 border border-cream-200">
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="font-serif font-bold text-sm text-espresso-800">Catálogo de códigos y referencias</h4>
+            <span id="catalog-count" class="text-[11px] font-semibold text-espresso-600">0 reglas</span>
+          </div>
+          <div id="merchant-catalog-list" class="space-y-1.5 max-h-40 overflow-y-auto no-scrollbar">
+            <!-- Lista dinámica -->
+          </div>
+        </div>
+      </section>
+
+      <!-- -------------------------------------------------------
+           VISTA 4: PLANES DE AHORRO MÚLTIPLES Y FLEXIBLES
+           ------------------------------------------------------- -->
+      <section id="view-plans" class="hidden px-5 pt-4 space-y-4 animate-view">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="font-serif font-bold text-xl text-espresso-800">Tus planes de ahorro</h2>
+            <p class="text-xs text-espresso-600">Activa, pausa o ajusta varios objetivos a tu ritmo.</p>
+          </div>
+          <button onclick="openNewPlanModal()" class="px-3.5 py-2.5 rounded-full bg-espresso-800 hover:bg-espresso-900 text-cream-50 text-xs font-semibold flex items-center gap-1.5 shadow-card transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Nuevo plan</span>
+          </button>
+        </div>
+
+        <!-- Resumen global de ahorro -->
+        <div class="bg-cream-100 rounded-[26px] p-4 border border-cream-200 flex items-center justify-between">
+          <div>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-espresso-600">Total acumulado</span>
+            <p id="plans-total-saved" class="font-serif text-2xl font-bold text-espresso-800 mt-0.5">3.290,00 €</p>
+            <p id="plans-monthly-commitment" class="text-xs text-espresso-600 mt-0.5">Ritmo mensual activo: 330 €/mes</p>
+          </div>
+          <div class="w-12 h-12 rounded-2xl bg-espresso-800 text-cream-50 flex items-center justify-center">
+            <i data-lucide="piggy-bank" class="w-6 h-6"></i>
+          </div>
+        </div>
+
+        <!-- Lista de planes -->
+        <div id="plans-full-list" class="space-y-3">
+          <!-- Renderizado dinámico -->
+        </div>
+      </section>
+
+      <!-- -------------------------------------------------------
+           VISTA 4B: DETALLE DE UN PLAN DE AHORRO (Wireframe 5: "Grand Central Library")
+           ------------------------------------------------------- -->
+      <section id="view-plan-detail" class="hidden px-5 pt-4 space-y-4 animate-view">
+        <div class="flex items-center justify-between">
+          <button onclick="switchTab('plans')" class="p-2.5 rounded-full bg-cream-100 text-espresso-800">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          </button>
+          <span class="text-xs font-semibold text-espresso-600">Detalle del plan</span>
+          <button id="detail-toggle-status-btn" onclick="toggleSelectedPlanStatus()" class="px-3 py-1.5 rounded-full bg-cream-100 border border-cream-300 text-xs font-semibold text-espresso-800">
+            Pausar
+          </button>
+        </div>
+
+        <!-- Cabecera visual destacada estilo wireframe 5 -->
+        <div class="bg-cream-100 rounded-[30px] p-5 border border-cream-200 space-y-4">
+          <div class="w-full h-32 rounded-[22px] bg-espresso-800 text-cream-50 p-5 flex flex-col justify-between relative overflow-hidden">
+            <div class="flex items-center justify-between z-10">
+              <span id="detail-plan-stars" class="text-latte-400 text-sm tracking-widest">★★★★★</span>
+              <span id="detail-plan-badge" class="px-2.5 py-0.5 rounded-full bg-cream-50/15 text-[11px] font-semibold">Activo</span>
+            </div>
+            <div class="z-10">
+              <p class="text-xs text-latte-300">Progreso actual</p>
+              <p id="detail-plan-amounts" class="font-serif text-2xl font-bold">1.850 € <span class="text-sm font-normal text-latte-300">/ 3.000 €</span></p>
+            </div>
+            <i data-lucide="sparkles" class="w-24 h-24 text-cream-50/5 absolute -right-4 -bottom-4"></i>
+          </div>
+
+          <div>
+            <h2 id="detail-plan-title" class="font-serif text-xl font-bold text-espresso-800">Fondo de paz</h2>
+            <p id="detail-plan-meta" class="text-xs text-espresso-600 mt-0.5">Meta: 2027-06-01 · Ritmo: 150 €/mes · Estimado en 8 meses</p>
+          </div>
+
+          <!-- Barra progreso -->
+          <div>
+            <div class="flex justify-between text-xs font-semibold text-espresso-800 mb-1">
+              <span>Completado</span>
+              <span id="detail-plan-percent">62%</span>
+            </div>
+            <div class="w-full h-3 bg-cream-200 rounded-full overflow-hidden">
+              <div id="detail-plan-bar" class="progress-fill h-full bg-espresso-800 rounded-full" style="width: 62%"></div>
+            </div>
+          </div>
+
+          <!-- Aportaciones rápidas -->
+          <div class="pt-1">
+            <p class="text-xs font-semibold text-espresso-700 mb-2">Aportación rápida al plan:</p>
+            <div class="grid grid-cols-4 gap-2">
+              <button onclick="contributeToSelectedPlan(10)" class="py-2.5 rounded-xl bg-cream-50 hover:bg-cream-200 border border-cream-300 text-xs font-bold text-espresso-800 transition">+10 €</button>
+              <button onclick="contributeToSelectedPlan(25)" class="py-2.5 rounded-xl bg-cream-50 hover:bg-cream-200 border border-cream-300 text-xs font-bold text-espresso-800 transition">+25 €</button>
+              <button onclick="contributeToSelectedPlan(50)" class="py-2.5 rounded-xl bg-cream-50 hover:bg-cream-200 border border-cream-300 text-xs font-bold text-espresso-800 transition">+50 €</button>
+              <button onclick="contributeCustomToSelectedPlan()" class="py-2.5 rounded-xl bg-espresso-800 text-cream-50 text-xs font-bold transition">Otra</button>
+            </div>
+            <div id="custom-contribution-row" class="hidden mt-2 flex gap-2">
+              <input id="custom-contribution-input" type="number" step="1" placeholder="Importe €" class="flex-1 rounded-xl bg-cream-50 border border-cream-300 px-3 py-2 text-sm" />
+              <button onclick="submitCustomContribution()" class="px-4 py-2 rounded-xl bg-espresso-800 text-cream-50 text-xs font-semibold">Añadir</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Historial de aportaciones del plan -->
+        <div class="bg-cream-100 rounded-[24px] p-4 border border-cream-200 space-y-2.5">
+          <h3 class="font-serif font-bold text-sm text-espresso-800">Movimientos del plan</h3>
+          <div id="detail-plan-history" class="space-y-2">
+            <!-- Lista dinámica -->
+          </div>
+        </div>
+      </section>
+
+      <!-- -------------------------------------------------------
+           VISTA 5: FEEDBACK IA, SIMULADOR "Y SI...", FUGAS & MAPA DE COMERCIOS
+           (Inspirada en Wireframe 8 "Feedback" y Wireframe 9 "Mapa")
+           ------------------------------------------------------- -->
+      <section id="view-ai" class="hidden px-5 pt-4 space-y-5 animate-view">
+        <div>
+          <h2 class="font-serif font-bold text-xl text-espresso-800">Feedback & Asistente IA</h2>
+          <p class="text-xs text-espresso-600">Simula decisiones, detecta fugas y revisa tus zonas de gasto.</p>
+        </div>
+
+        <!-- 1. Simulador "Y si..." (What-If) con Gemini API -->
+        <div class="bg-cream-100 rounded-[28px] p-4 border border-cream-200 shadow-card space-y-3">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-full bg-espresso-800 text-cream-50 flex items-center justify-center">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h3 class="font-serif font-bold text-sm text-espresso-800">Simulador "Y si..."</h3>
+              <p class="text-[11px] text-espresso-600">Calcula el impacto real en tus planes antes de gastar</p>
+            </div>
+          </div>
+
+          <!-- Preguntas sugeridas -->
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="runWhatIfSimulation('¿Qué pasa si gasto 140 € este finde?')" class="px-2.5 py-1.5 rounded-full bg-cream-50 hover:bg-cream-200 border border-cream-300 text-[11px] font-medium text-espresso-800 transition">
+              ¿Si gasto 140 € este finde?
+            </button>
+            <button onclick="runWhatIfSimulation('¿Si subo 45 € al mes mi plan de viaje cuándo lo cumplo?')" class="px-2.5 py-1.5 rounded-full bg-cream-50 hover:bg-cream-200 border border-cream-300 text-[11px] font-medium text-espresso-800 transition">
+              ¿Subir +45 €/mes al plan viaje?
+            </button>
+            <button onclick="runWhatIfSimulation('¿Cómo ahorro 80 € este mes sin agobios?')" class="px-2.5 py-1.5 rounded-full bg-cream-50 hover:bg-cream-200 border border-cream-300 text-[11px] font-medium text-espresso-800 transition">
+              ¿Cómo ahorrar 80 € sin agobios?
+            </button>
+          </div>
+
+          <div class="flex gap-2">
+            <input
+              id="whatif-input"
+              type="text"
+              placeholder="Escribe tu escenario..."
+              onkeydown="if(event.key==='Enter') runWhatIfSimulation()"
+              class="flex-1 rounded-full bg-cream-50 border border-cream-300 px-4 py-2.5 text-xs text-espresso-900 placeholder-espresso-600/60 focus:outline-none focus:border-espresso-800"
+            />
+            <button onclick="runWhatIfSimulation()" class="p-2.5 rounded-full bg-espresso-800 hover:bg-espresso-900 text-cream-50 transition" aria-label="Simular">
+              <i data-lucide="send" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Respuesta del simulador -->
+          <div id="whatif-loading" class="hidden text-xs text-espresso-700 flex items-center gap-2 py-2">
+            <div class="w-4 h-4 border-2 border-espresso-800 border-t-transparent rounded-full animate-spin"></div>
+            <span>Calculando proyección con tus datos reales...</span>
+          </div>
+
+          <div id="whatif-response" class="bg-cream-50 rounded-2xl p-3.5 border border-cream-300/80 text-xs text-espresso-800 leading-relaxed space-y-2">
+            <p class="font-semibold text-espresso-900">Consejo del momento:</p>
+            <p id="whatif-response-text">Tienes un margen cómodo este mes. Si rediriges solo 25 € de tus cafés/snacks semanales a tu <strong>Fondo de paz</strong>, adelantarás tu objetivo casi 3 semanas.</p>
+          </div>
+        </div>
+
+        <!-- 2. Detección amable de fugas y suscripciones (Wireframe 8: tarjetas comparativas) -->
+        <div class="space-y-2.5">
+          <h3 class="font-serif font-bold text-base text-espresso-800">Fugas silenciosas y suscripciones</h3>
+          <div id="leaks-cards-grid" class="grid grid-cols-2 gap-2.5">
+            <!-- Tarjetas generadas dinámicamente -->
+          </div>
+        </div>
+
+        <!-- 3. Modo "Semana tranquila" / Reto suave -->
+        <div class="bg-cream-100 rounded-[26px] p-4 border border-cream-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-espresso-600">Modo Semana Tranquila</span>
+              <h3 class="font-serif font-bold text-base text-espresso-800">Reto suave: +30 € de margen</h3>
+            </div>
+            <span id="challenge-progress-label" class="px-2.5 py-1 rounded-full bg-latte-400/40 text-espresso-800 text-xs font-bold">2/3</span>
+          </div>
+          <div id="quiet-week-checklist" class="space-y-2">
+            <!-- Items interactivos -->
+          </div>
+        </div>
+
+        <!-- 4. Mapa / Distribución de Comercios y Procedencias (Inspirado en Wireframe 9) -->
+        <div class="bg-cream-100 rounded-[28px] p-4 border border-cream-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-serif font-bold text-base text-espresso-800">Mapa de comercios y tiquets</h3>
+            <span id="map-rules-badge" class="text-[11px] font-semibold text-espresso-600">8 reglas activas</span>
+          </div>
+
+          <!-- Mapa estilizado SVG en tonos crema/marrón -->
+          <div class="relative w-full h-40 rounded-[22px] bg-[#EFE3D3] overflow-hidden border border-cream-300">
+            <svg viewBox="0 0 360 160" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <!-- Calles editoriales cálidas -->
+              <path d="M-10 35 Q 110 55, 210 25 T 370 45" stroke="#FFFDF9" stroke-width="8" stroke-linecap="round"/>
+              <path d="M40 -10 Q 95 75, 70 170" stroke="#FFFDF9" stroke-width="7"/>
+              <path d="M230 -10 Q 210 85, 275 170" stroke="#FFFDF9" stroke-width="9"/>
+              <path d="M-10 120 Q 160 95, 370 130" stroke="#FFFDF9" stroke-width="6"/>
+              <!-- Zonas suaves -->
+              <circle cx="145" cy="78" r="36" fill="#D6B898" fill-opacity="0.35"/>
+              <circle cx="245" cy="65" r="24" fill="#5C4335" fill-opacity="0.12"/>
+            </svg>
+            <!-- Pines interactivos de top comercios -->
+            <div id="map-pins-overlay" class="absolute inset-0">
+              <!-- Pines renderizados por JS -->
+            </div>
+          </div>
+
+          <!-- Detalle inferior estilo Wireframe 9 -->
+          <div id="map-merchants-summary" class="space-y-2">
+            <!-- Top comercios por tiquets identificados -->
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- =========================================================
+         BARRA DE NAVEGACIÓN INFERIOR (4 PESTAÑAS PRINCIPALES)
+         ========================================================= -->
+    <nav id="bottom-nav" class="hidden absolute bottom-0 left-0 right-0 bg-cream-50/95 backdrop-blur-md border-t border-cream-200 px-3 py-2.5 z-30">
+      <div class="grid grid-cols-4 gap-1">
+        <button id="nav-btn-explore" onclick="switchTab('explore')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-espresso-800 bg-cream-100 font-semibold transition">
+          <i data-lucide="compass" class="w-5 h-5 mb-0.5"></i>
+          <span class="text-[11px]">Explorar</span>
+        </button>
+        <button id="nav-btn-scan" onclick="switchTab('scan')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-espresso-600 hover:bg-cream-100/60 transition">
+          <i data-lucide="scan-line" class="w-5 h-5 mb-0.5"></i>
+          <span class="text-[11px]">Tiquet</span>
+        </button>
+        <button id="nav-btn-plans" onclick="switchTab('plans')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-espresso-600 hover:bg-cream-100/60 transition">
+          <i data-lucide="piggy-bank" class="w-5 h-5 mb-0.5"></i>
+          <span class="text-[11px]">Planes</span>
+        </button>
+        <button id="nav-btn-ai" onclick="switchTab('ai')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-espresso-600 hover:bg-cream-100/60 transition">
+          <i data-lucide="sparkles" class="w-5 h-5 mb-0.5"></i>
+          <span class="text-[11px]">IA & Mapa</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- =========================================================
+         MODAL: NUEVO PLAN DE AHORRO
+         ========================================================= -->
+    <div id="modal-new-plan" class="hidden absolute inset-0 bg-espresso-900/45 backdrop-blur-xs z-40 flex items-end sm:items-center justify-center p-4">
+      <div class="w-full bg-cream-50 rounded-[30px] p-5 border border-cream-300 shadow-soft space-y-4 animate-view">
+        <div class="flex items-center justify-between">
+          <h3 class="font-serif font-bold text-lg text-espresso-800">Crear nuevo plan de ahorro</h3>
+          <button onclick="closeNewPlanModal()" class="p-1.5 rounded-full bg-cream-100 text-espresso-800">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-espresso-700 mb-1">Nombre del plan</label>
+            <input id="new-plan-name" type="text" placeholder="Ej: Viaje a Japón, Coche nuevo..." class="w-full rounded-xl bg-cream-100 border border-cream-300 px-3.5 py-2.5 text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-espresso-700 mb-1">Objetivo (€)</label>
+              <input id="new-plan-target" type="number" step="10" placeholder="2000" class="w-full rounded-xl bg-cream-100 border border-cream-300 px-3.5 py-2.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-espresso-700 mb-1">Aportación mensual (€)</label>
+              <input id="new-plan-monthly" type="number" step="5" placeholder="120" class="w-full rounded-xl bg-cream-100 border border-cream-300 px-3.5 py-2.5 text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-espresso-700 mb-1">Fecha meta</label>
+              <input id="new-plan-deadline" type="date" class="w-full rounded-xl bg-cream-100 border border-cream-300 px-3.5 py-2.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-espresso-700 mb-1">Prioridad (1-5)</label>
+              <select id="new-plan-priority" class="w-full rounded-xl bg-cream-100 border border-cream-300 px-3.5 py-2.5 text-sm">
+                <option value="5">★★★★★ Máxima (5)</option>
+                <option value="4" selected>★★★★☆ Alta (4)</option>
+                <option value="3">★★★☆☆ Media (3)</option>
+                <option value="2">★★☆☆☆ Suave (2)</option>
+                <option value="1">★☆☆☆☆ Flexible (1)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <button onclick="createNewPlan()" class="w-full py-3.5 rounded-full bg-espresso-800 hover:bg-espresso-900 text-cream-50 font-semibold text-sm transition">
+          Guardar plan de ahorro
+        </button>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL: AJUSTAR PRESUPUESTO MENSUAL
+         ========================================================= -->
+    <div id="modal-budget" class="hidden absolute inset-0 bg-espresso-900/45 backdrop-blur-xs z-40 flex items-center justify-center p-4">
+      <div class="w-full bg-cream-50 rounded-[30px] p-5 border border-cream-300 shadow-soft space-y-4 animate-view">
+        <div class="flex items-center justify-between">
+          <h3 class="font-serif font-bold text-lg text-espresso-800">Presupuesto mensual</h3>
+          <button onclick="closeBudgetModal()" class="p-1.5 rounded-full bg-cream-100 text-espresso-800">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <p class="text-xs text-espresso-600">Define tu límite mensual cómodo de gastos para calcular tu margen diario.</p>
+        <input id="budget-modal-input" type="number" step="50" class="w-full rounded-2xl bg-cream-100 border border-cream-300 px-4 py-3 text-lg font-bold text-espresso-900" />
+        <button onclick="saveBudget()" class="w-full py-3.5 rounded-full bg-espresso-800 text-cream-50 font-semibold text-sm">
+          Actualizar presupuesto
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- =========================================================
+       LÓGICA COMPLETA DE LA APLICACIÓN (ESTADO, PARSER TIQUETS E IA)
+       ========================================================= -->
+  <script>
+    // Configuración de API Gemini (runtime injects key when empty string)
+    const apiKey = "";
+    const GEMINI_MODEL = "gemini-3-flash-preview";
+
+    const STORAGE_KEY = "calma_caja_state_v1";
+
+    // Categorías disponibles
+    const CATEGORIES = [
+      { name: "Café y Comida", icon: "coffee" },
+      { name: "Supermercado", icon: "shopping-bag" },
+      { name: "Hogar", icon: "home" },
+      { name: "Transporte", icon: "train-front" },
+      { name: "Ocio", icon: "book-open" },
+      { name: "Farmacia", icon: "heart-pulse" },
+      { name: "Suscripciones", icon: "repeat" }
+    ];
+
+    const PAYMENT_METHODS = ["Tarjeta", "Apple Pay / Móvil", "Efectivo", "Domiciliado"];
+    const CONFIDENCE_TYPES = [
+      "Confirmado por catálogo/código",
+      "Inferido por IA",
+      "Nuevo comercio"
+    ];
+
+    // Datos iniciales realistas (Demo)
+    function getDefaultState() {
+      return {
+        monthlyBudget: 1500,
+        merchantCatalog: [
+          {
+            id: "rule-1",
+            pattern: "8480000",
+            type: "Prefijo EAN / Supermercado",
+            merchant: "Mercadona",
+            chain: "Mercadona S.A.",
+            category: "Supermercado",
+            zone: "Centro · Av. Barberà"
+          },
+          {
+            id: "rule-2",
+            pattern: "B64219801",
+            type: "NIF/CIF",
+            merchant: "Farmacia Central Vallès",
+            chain: "Farmacia Central",
+            category: "Farmacia",
+            zone: "Plaza Mayor"
+          },
+          {
+            id: "rule-3",
+            pattern: "TAHONA-04",
+            type: "Referencia Terminal",
+            merchant: "La Tahona Artesana",
+            chain: "Obradores La Tahona",
+            category: "Café y Comida",
+            zone: "Calle peatonal"
+          },
+          {
+            id: "rule-4",
+            pattern: "8410076",
+            type: "Prefijo EAN / Alimentación",
+            merchant: "Bonpreu Esclat",
+            chain: "Grup Bon Preu",
+            category: "Supermercado",
+            zone: "Rambla"
+          },
+          {
+            id: "rule-5",
+            pattern: "FGC-T-MOB",
+            type: "Referencia Transporte",
+            merchant: "Ferrocarrils (FGC)",
+            chain: "Transporte Público",
+            category: "Transporte",
+            zone: "Estación Central"
+          }
+        ],
+        expenses: [
+          {
+            id: "exp-1",
+            merchant: "Mercadona",
+            originChain: "Mercadona S.A.",
+            amount: 64.80,
+            date: "2026-12-08",
+            category: "Supermercado",
+            payment: "Tarjeta",
+            codeRef: "EAN 8480000451209",
+            confidence: "Confirmado por catálogo/código",
+            zone: "Centro · Av. Barberà"
+          },
+          {
+            id: "exp-2",
+            merchant: "La Tahona Artesana",
+            originChain: "Obradores La Tahona",
+            amount: 9.40,
+            date: "2026-12-07",
+            category: "Café y Comida",
+            payment: "Apple Pay / Móvil",
+            codeRef: "REF TAHONA-04 #881",
+            confidence: "Confirmado por catálogo/código",
+            zone: "Calle peatonal"
+          },
+          {
+            id: "exp-3",
+            merchant: "Farmacia Central Vallès",
+            originChain: "Farmacia Central",
+            amount: 22.50,
+            date: "2026-12-06",
+            category: "Farmacia",
+            payment: "Tarjeta",
+            codeRef: "NIF B64219801",
+            confidence: "Confirmado por catálogo/código",
+            zone: "Plaza Mayor"
+          },
+          {
+            id: "exp-4",
+            merchant: "Plataforma Streaming + Música",
+            originChain: "Suscripciones Digitales",
+            amount: 24.98,
+            date: "2026-12-05",
+            category: "Suscripciones",
+            payment: "Domiciliado",
+            codeRef: "REC-SUB-2026",
+            confidence: "Inferido por IA",
+            zone: "Online"
+          },
+          {
+            id: "exp-5",
+            merchant: "Librería & Café El Bosc",
+            originChain: "Comercio Local",
+            amount: 18.90,
+            date: "2026-12-04",
+            category: "Ocio",
+            payment: "Tarjeta",
+            codeRef: "TIQ #4409",
+            confidence: "Inferido por IA",
+            zone: "Barrio Antiguo"
+          },
+          {
+            id: "exp-6",
+            merchant: "Ferrocarrils (FGC)",
+            originChain: "Transporte Público",
+            amount: 21.35,
+            date: "2026-12-02",
+            category: "Transporte",
+            payment: "Apple Pay / Móvil",
+            codeRef: "FGC-T-MOB",
+            confidence: "Confirmado por catálogo/código",
+            zone: "Estación Central"
+          }
+        ],
+        plans: [
+          {
+            id: "plan-1",
+            name: "Fondo de paz",
+            target: 3000,
+            saved: 1850,
+            monthly: 150,
+            deadline: "2026-08-01",
+            priority: 5,
+            status: "active",
+            history: [
+              { date: "2026-12-01", amount: 150, note: "Aportación mensual automática" },
+              { date: "2026-11-15", amount: 50, note: "Reto semana tranquila" },
+              { date: "2026-11-01", amount: 150, note: "Aportación mensual" }
+            ]
+          },
+          {
+            id: "plan-2",
+            name: "Escapada de primavera",
+            target: 1200,
+            saved: 740,
+            monthly: 110,
+            deadline: "2026-05-01",
+            priority: 4,
+            status: "active",
+            history: [
+              { date: "2026-12-01", amount: 110, note: "Aportación mensual" },
+              { date: "2026-11-10", amount: 30, note: "Sobrante café y ocio" }
+            ]
+          },
+          {
+            id: "plan-3",
+            name: "Colchón hogar",
+            target: 1500,
+            saved: 700,
+            monthly: 70,
+            deadline: "2026-11-01",
+            priority: 3,
+            status: "active",
+            history: [
+              { date: "2026-12-01", amount: 70, note: "Aportación mensual" }
+            ]
+          }
+        ],
+        quietWeekTasks: [
+          { id: "qw-1", text: "Preparar café en casa 3 mañanas seguidas (+9 €)", done: true },
+          { id: "qw-2", text: "Revisar 1 suscripción poco usada antes del viernes (+12 €)", done: true },
+          { id: "qw-3", text: "Compra semanal con lista cerrada (+15 €)", done: false }
+        ]
+      };
+    }
+
+    // Estado en memoria + carga persistente
+    let appState = loadState();
+    let activeTab = "welcome";
+    let selectedPlanId = null;
+    let pendingReceiptDraft = null;
+
+    // Estado de filtros
+    let searchQuery = "";
+    let activeFilters = {
+      categories: [],
+      confidence: [],
+      payment: []
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {
+        // Fallback silencioso si localStorage falla
+      }
+      return getDefaultState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        // Ignorar cuota excedida
+      }
+    }
+
+    function resetDemoData() {
+      appState = getDefaultState();
+      saveState();
+      renderAll();
+      showToast("Datos de demostración restaurados correctamente.");
+    }
+
+    // Formato de moneda EUR
+    function formatEUR(value) {
+      return Number(value || 0).toLocaleString("es-ES", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) + " €";
+    }
+
+    // Toast no intrusivo (sin alert())
+    function showToast(message) {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      toast.className = "pointer-events-auto bg-espresso-800 text-cream-50 text-xs font-medium px-4 py-3 rounded-2xl shadow-soft border border-latte-400/30 flex items-center gap-2 animate-view max-w-full";
+      toast.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4 text-latte-400 shrink-0"></i><span>${message}</span>`;
+      container.appendChild(toast);
+      lucide.createIcons();
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transition = "opacity 0.25s ease";
+        setTimeout(() => toast.remove(), 260);
+      }, 3000);
+    }
+
+    // =========================================================
+    // NAVEGACIÓN ENTRE VISTAS
+    // =========================================================
+    function enterApp() {
+      document.getElementById("view-welcome").classList.add("hidden");
+      document.getElementById("top-bar").classList.remove("hidden");
+      document.getElementById("main-content").classList.remove("hidden");
+      document.getElementById("bottom-nav").classList.remove("hidden");
+      switchTab("explore");
+    }
+
+    function switchTab(tabName) {
+      activeTab = tabName;
+      const views = ["explore", "filters", "scan", "plans", "plan-detail", "ai"];
+      views.forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        if (el) el.classList.add("hidden");
+      });
+
+      const target = document.getElementById(`view-${tabName}`);
+      if (target) target.classList.remove("hidden");
+
+      // Actualizar botones de barra inferior
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        btn.classList.remove("bg-cream-100", "text-espresso-800", "font-semibold");
+        btn.classList.add("text-espresso-600");
+      });
+
+      const navMap = {
+        explore: "nav-btn-explore",
+        filters: "nav-btn-explore",
+        scan: "nav-btn-scan",
+        plans: "nav-btn-plans",
+        "plan-detail": "nav-btn-plans",
+        ai: "nav-btn-ai"
+      };
+      const activeNavBtn = document.getElementById(navMap[tabName]);
+      if (activeNavBtn) {
+        activeNavBtn.classList.add("bg-cream-100", "text-espresso-800", "font-semibold");
+        activeNavBtn.classList.remove("text-espresso-600");
+      }
+
+      document.getElementById("main-content").scrollTop = 0;
+      renderAll();
+    }
+
+    // =========================================================
+    // RENDERIZADO GENERAL Y MÉTRICAS
+    // =========================================================
+    function renderAll() {
+      updateHeaderAndWelcomeMetrics();
+      renderExploreView();
+      renderFiltersView();
+      renderMerchantCatalog();
+      renderPlansView();
+      if (selectedPlanId) renderPlanDetailView();
+      renderAIView();
+      lucide.createIcons();
+    }
+
+    function updateHeaderAndWelcomeMetrics() {
+      const totalSpent = appState.expenses.reduce((sum, e) => sum + Number(e.amount), 0);
+      const totalSaved = appState.plans.reduce((sum, p) => sum + Number(p.saved), 0);
+      const remaining = Math.max(0, appState.monthlyBudget - totalSpent);
+
+      document.getElementById("header-budget-remaining").textContent = formatEUR(remaining);
+      document.getElementById("welcome-spent").textContent = formatEUR(totalSpent);
+      document.getElementById("welcome-saved").textContent = `${Math.round(totalSaved).toLocaleString("es-ES")} €`;
+      document.getElementById("welcome-rules").textContent = `${appState.merchantCatalog.length} tiendas`;
+    }
+
+    // =========================================================
+    // VISTA 1: EXPLORAR (Búsqueda, Planes Carrusel y Gastos)
+    // =========================================================
+    function handleSearchInput(val) {
+      searchQuery = val.trim().toLowerCase();
+      const clearBtn = document.getElementById("clear-search-btn");
+      if (searchQuery.length > 0) {
+        clearBtn.classList.remove("hidden");
+      } else {
+        clearBtn.classList.add("hidden");
+      }
+      renderExploreView();
+    }
+
+    function clearSearch() {
+      searchQuery = "";
+      document.getElementById("explore-search").value = "";
+      document.getElementById("clear-search-btn").classList.add("hidden");
+      renderExploreView();
+    }
+
+    function getCategoryIcon(catName) {
+      const found = CATEGORIES.find(c => c.name === catName);
+      return found ? found.icon : "receipt";
+    }
+
+    function renderExploreView() {
+      const totalSpent = appState.expenses.reduce((sum, e) => sum + Number(e.amount), 0);
+      const totalSaved = appState.plans.reduce((sum, p) => sum + Number(p.saved), 0);
+      const pct = Math.min(100, Math.round((totalSpent / appState.monthlyBudget) * 100));
+      const remaining = Math.max(0, appState.monthlyBudget - totalSpent);
+      const dailyMargin = remaining / 22;
+
+      document.getElementById("summary-spent").textContent = formatEUR(totalSpent);
+      document.getElementById("summary-budget-label").textContent = `de ${appState.monthlyBudget.toLocaleString("es-ES")} €`;
+      document.getElementById("summary-progress-bar").style.width = `${pct}%`;
+      document.getElementById("summary-daily-margin").innerHTML = `Margen diario cómodo: <strong>${formatEUR(dailyMargin)}/día</strong>`;
+      document.getElementById("summary-saved-total").textContent = `Ahorro activo: ${Math.round(totalSaved).toLocaleString("es-ES")} €`;
+
+      // Badge de filtros activos
+      const filterCount = activeFilters.categories.length + activeFilters.confidence.length + activeFilters.payment.length;
+      const badge = document.getElementById("filter-badge");
+      const resetInline = document.getElementById("reset-filters-inline");
+      if (filterCount > 0) {
+        badge.textContent = filterCount;
+        badge.classList.remove("hidden");
+        resetInline.classList.remove("hidden");
+      } else {
+        badge.classList.add("hidden");
+        resetInline.classList.add("hidden");
+      }
+
+      // Carrusel horizontal de planes (inspirado en Wireframe 2 y 3)
+      const carousel = document.getElementById("explore-plans-carousel");
+      const filteredPlans = appState.plans.filter(p =>
+        !searchQuery || p.name.toLowerCase().includes(searchQuery)
+      );
+
+      carousel.innerHTML = filteredPlans.map((plan, idx) => {
+        const progress = Math.min(100, Math.round((plan.saved / plan.target) * 100));
+        const isDarkCard = idx === 0;
+        const stars = "★".repeat(plan.priority) + "☆".repeat(5 - plan.priority);
+        return `
+          <div onclick="openPlanDetail('${plan.id}')" class="cursor-pointer min-w-[185px] max-w-[185px] rounded-[24px] p-4 ${isDarkCard ? 'bg-espresso-800 text-cream-50' : 'bg-cream-100 text-espresso-800 border border-cream-200'} shadow-card flex flex-col justify-between transition hover:scale-[1.01]">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] tracking-wider ${isDarkCard ? 'text-latte-400' : 'text-latte-500'}">${stars}</span>
+                <span class="text-[10px] px-2 py-0.5 rounded-full ${isDarkCard ? 'bg-cream-50/15 text-cream-50' : 'bg-cream-200 text-espresso-800'} font-semibold">${progress}%</span>
+              </div>
+              <h4 class="font-serif font-bold text-sm leading-snug line-clamp-1">${plan.name}</h4>
+              <p class="text-xs mt-1 ${isDarkCard ? 'text-latte-300' : 'text-espresso-600'}">
+                <strong class="${isDarkCard ? 'text-cream-50' : 'text-espresso-900'}">${plan.saved.toLocaleString("es-ES")} €</strong> / ${plan.target.toLocaleString("es-ES")} €
+              </p>
+            </div>
+            <div class="mt-3">
+              <div class="w-full h-1.5 rounded-full ${isDarkCard ? 'bg-cream-50/20' : 'bg-cream-200'} overflow-hidden mb-2">
+                <div class="h-full rounded-full ${isDarkCard ? 'bg-latte-400' : 'bg-espresso-800'}" style="width:${progress}%"></div>
+              </div>
+              <div class="flex items-center justify-between text-[11px] ${isDarkCard ? 'text-latte-300' : 'text-espresso-600'}">
+                <span>${plan.status === 'active' ? `${plan.monthly} €/mes` : 'Pausado'}</span>
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Lista de gastos filtrada
+      const filteredExpenses = appState.expenses.filter(exp => {
+        const matchesSearch = !searchQuery ||
+          exp.merchant.toLowerCase().includes(searchQuery) ||
+          exp.category.toLowerCase().includes(searchQuery) ||
+          (exp.codeRef && exp.codeRef.toLowerCase().includes(searchQuery)) ||
+          (exp.originChain && exp.originChain.toLowerCase().includes(searchQuery));
+
+        const matchesCat = activeFilters.categories.length === 0 || activeFilters.categories.includes(exp.category);
+        const matchesConf = activeFilters.confidence.length === 0 || activeFilters.confidence.includes(exp.confidence);
+        const matchesPay = activeFilters.payment.length === 0 || activeFilters.payment.includes(exp.payment);
+
+        return matchesSearch && matchesCat && matchesConf && matchesPay;
+      });
+
+      document.getElementById("expenses-count-pill").textContent = filteredExpenses.length;
+      const listEl = document.getElementById("explore-expenses-list");
+
+      if (filteredExpenses.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-cream-100 rounded-2xl p-6 text-center border border-cream-200">
+            <p class="text-sm font-semibold text-espresso-800">No hay gastos con estos filtros</p>
+            <p class="text-xs text-espresso-600 mt-1">Prueba a limpiar la búsqueda o registrar un tiquet nuevo.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filteredExpenses.map(exp => {
+        const isConfirmed = exp.confidence === "Confirmado por catálogo/código";
+        return `
+          <div class="bg-cream-100 hover:bg-cream-200/60 rounded-[22px] p-3.5 border border-cream-200/80 flex items-center justify-between gap-3 transition">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 h-11 rounded-2xl bg-espresso-800 text-cream-50 flex items-center justify-center shrink-0">
+                <i data-lucide="${getCategoryIcon(exp.category)}" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h4 class="font-semibold text-sm text-espresso-900 truncate">${exp.merchant}</h4>
+                </div>
+                <p class="text-[11px] text-espresso-600 truncate">${exp.category} · ${exp.date}</p>
+                <div class="flex items-center gap-1.5 mt-1">
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${isConfirmed ? 'bg-latte-400/40 text-espresso-900' : 'bg-cream-50 text-espresso-700 border border-cream-300'}">
+                    <i data-lucide="${isConfirmed ? 'check' : 'sparkles'}" class="w-2.5 h-2.5"></i>
+                    ${isConfirmed ? 'Catálogo/Código' : exp.confidence}
+                  </span>
+                  ${exp.codeRef ? `<span class="text-[10px] font-mono text-espresso-600 truncate">${exp.codeRef}</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="font-bold text-sm text-espresso-900">-${formatEUR(exp.amount)}</p>
+              <p class="text-[10px] text-espresso-600 mt-0.5">${exp.payment}</p>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // =========================================================
+    // VISTA 2: FILTROS DEDICADOS ("Search filter" wireframe)
+    // =========================================================
+    function renderFiltersView() {
+      const catContainer = document.getElementById("filter-categories-list");
+      catContainer.innerHTML = CATEGORIES.map(cat => {
+        const checked = activeFilters.categories.includes(cat.name) ? "checked" : "";
+        return `
+          <label class="flex items-center gap-3 cursor-pointer py-1">
+            <input type="checkbox" ${checked} onchange="toggleFilterValue('categories', '${cat.name}')" class="w-4 h-4 accent-[#5C4335] rounded" />
+            <span class="text-sm text-espresso-800 flex-1">${cat.name}</span>
+          </label>
+        `;
+      }).join("");
+
+      const confContainer = document.getElementById("filter-confidence-list");
+      confContainer.innerHTML = CONFIDENCE_TYPES.map(conf => {
+        const checked = activeFilters.confidence.includes(conf) ? "checked" : "";
+        return `
+          <label class="flex items-center gap-3 cursor-pointer py-1">
+            <input type="checkbox" ${checked} onchange="toggleFilterValue('confidence', '${conf}')" class="w-4 h-4 accent-[#5C4335] rounded" />
+            <span class="text-sm text-espresso-800 flex-1">${conf}</span>
+          </label>
+        `;
+      }).join("");
+
+      const payContainer = document.getElementById("filter-payment-list");
+      payContainer.innerHTML = PAYMENT_METHODS.map(pay => {
+        const checked = activeFilters.payment.includes(pay) ? "checked" : "";
+        return `
+          <label class="flex items-center gap-3 cursor-pointer py-1">
+            <input type="checkbox" ${checked} onchange="toggleFilterValue('payment', '${pay}')" class="w-4 h-4 accent-[#5C4335] rounded" />
+            <span class="text-sm text-espresso-800 flex-1">${pay}</span>
+          </label>
+        `;
+      }).join("");
+    }
+
+    function toggleFilterValue(group, value) {
+      const idx = activeFilters[group].indexOf(value);
+      if (idx >= 0) {
+        activeFilters[group].splice(idx, 1);
+      } else {
+        activeFilters[group].push(value);
+      }
+    }
+
+    function applyFilters() {
+      switchTab("explore");
+      showToast("Filtros aplicados a tus movimientos.");
+    }
+
+    function resetFilters() {
+      activeFilters = { categories: [], confidence: [], payment: [] };
+      renderFiltersView();
+      renderExploreView();
+      showToast("Filtros limpiados.");
+    }
+
+    // =========================================================
+    // VISTA 3: MOTOR DE RESOLUCIÓN DE PROCEDENCIA DE TIQUETS + IA
+    // =========================================================
+    function setScanMode(mode) {
+      ["code", "photo", "nlp"].forEach(m => {
+        document.getElementById(`scan-panel-${m}`).classList.add("hidden");
+        const btn = document.getElementById(`scan-mode-btn-${m}`);
+        btn.classList.remove("bg-espresso-800", "text-cream-50");
+        btn.classList.add("text-espresso-700");
+      });
+      document.getElementById(`scan-panel-${mode}`).classList.remove("hidden");
+      const activeBtn = document.getElementById(`scan-mode-btn-${mode}`);
+      activeBtn.classList.add("bg-espresso-800", "text-cream-50");
+      activeBtn.classList.remove("text-espresso-700");
+    }
+
+    function loadSampleReceipt(type) {
+      const input = document.getElementById("barcode-ref-input");
+      if (type === "supermarket") {
+        input.value = "EAN: 8480000451209 | TIQUET #M-9021 | COMPRA SEMANAL FRESCOS Y DESPENSA | TOTAL: 38,65 € | PAGO TARJETA";
+      } else if (type === "pharmacy") {
+        input.value = "NIF: B64219801 | REF CAJA-02 | PARAFARMACIA Y VITAMINAS | TOTAL: 19,20 € | FECHA: 2026-12-09";
+      } else {
+        input.value = "REF #OBR-882 | PANADERÍA ESPECIALIDAD Y CAFÉ TOSTADO | CIF B99112233 | TOTAL: 12,80 €";
+      }
+      analyzeCodeOrReference();
+    }
+
+    // Motor local de coincidencia por código de barras / prefijo GS1 / NIF / referencia
+    function matchMerchantInCatalog(rawText) {
+      const normalized = (rawText || "").toUpperCase();
+      for (const rule of appState.merchantCatalog) {
+        const pattern = rule.pattern.toUpperCase();
+        if (normalized.includes(pattern)) {
+          return rule;
+        }
+      }
+      return null;
+    }
+
+    // Extracción básica determinista de importe, fecha y códigos en texto
+    function extractBasicFieldsFromText(text) {
+      const amountMatch = text.match(/(\d+[.,]\d{2})\s*€?/);
+      const amount = amountMatch ? parseFloat(amountMatch[1].replace(",", ".")) : 15.00;
+
+      const dateMatch = text.match(/(\d{4}-\d{2}-\d{2})/);
+      const today = new Date().toISOString().slice(0, 10);
+      const date = dateMatch ? dateMatch[1] : today;
+
+      const eanMatch = text.match(/\b(\d{8}|\d{12,13})\b/);
+      const nifMatch = text.match(/\b([A-Z]\d{8}|\d{8}[A-Z])\b/i);
+      const refMatch = text.match(/(?:REF|TIQUET|#|CAJA)[-\s:#]*([A-Z0-9-]{3,14})/i);
+
+      let codeRef = "";
+      let rulePattern = "";
+      if (eanMatch) {
+        codeRef = `EAN ${eanMatch[1]}`;
+        rulePattern = eanMatch[1].slice(0, 7); // Prefijo empresa GS1
+      } else if (nifMatch) {
+        codeRef = `NIF ${nifMatch[1].toUpperCase()}`;
+        rulePattern = nifMatch[1].toUpperCase();
+      } else if (refMatch) {
+        codeRef = `REF ${refMatch[1].toUpperCase()}`;
+        rulePattern = refMatch[1].toUpperCase();
+      } else {
+        codeRef = "TIQ-" + Math.floor(1000 + Math.random() * 9000);
+        rulePattern = codeRef;
+      }
+
+      return { amount, date, codeRef, rulePattern };
+    }
+
+    // Llamada estructurada a Gemini API con backoff exponencial
+    async function callGeminiJSON(parts, systemInstruction, responseSchema) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+      const payload = {
+        contents: [{ role: "user", parts }],
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema
+        }
+      };
+
+      const delays = [1000, 2000, 4000];
+      for (let attempt = 0; attempt <= delays.length; attempt++) {
+        try {
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) throw new Error("Respuesta vacía");
+          return JSON.parse(text);
+        } catch (err) {
+          if (attempt === delays.length) return null;
+          await new Promise(r => setTimeout(r, delays[attempt]));
+        }
+      }
+      return null;
+    }
+
+    async function analyzeCodeOrReference() {
+      const rawText = document.getElementById("barcode-ref-input").value.trim();
+      if (!rawText) {
+        showToast("Introduce un código de barras, referencia o pega un tiquet.");
+        return;
+      }
+
+      document.getElementById("scan-loading").classList.remove("hidden");
+      document.getElementById("receipt-review-card").classList.add("hidden");
+
+      const catalogMatch = matchMerchantInCatalog(rawText);
+      const extracted = extractBasicFieldsFromText(rawText);
+
+      if (catalogMatch) {
+        // Coincidencia directa en catálogo local
+        document.getElementById("scan-loading").classList.add("hidden");
+        openReceiptReview({
+          merchant: catalogMatch.merchant,
+          originChain: catalogMatch.chain,
+          codeRef: extracted.codeRef,
+          rulePattern: catalogMatch.pattern,
+          ruleType: catalogMatch.type,
+          confidence: "Confirmado por catálogo/código",
+          reasoning: `Coincidencia exacta con tu regla guardada (${catalogMatch.type}: ${catalogMatch.pattern}).`,
+          amount: extracted.amount,
+          date: extracted.date,
+          category: catalogMatch.category,
+          payment: rawText.toLowerCase().includes("efectivo") ? "Efectivo" : "Tarjeta",
+          zone: catalogMatch.zone || "Zona habitual"
+        });
+        return;
+      }
+
+      // Si no está en catálogo, consultar a Gemini IA para inferir comercio y procedencia
+      const schema = {
+        type: "OBJECT",
+        properties: {
+          merchant: { type: "STRING" },
+          originChain: { type: "STRING" },
+          category: { type: "STRING" },
+          amount: { type: "NUMBER" },
+          date: { type: "STRING" },
+          payment: { type: "STRING" },
+          reasoning: { type: "STRING" },
+          zone: { type: "STRING" }
+        },
+        required: ["merchant", "originChain", "category", "amount", "date", "payment", "reasoning", "zone"]
+      };
+
+      const aiResult = await callGeminiJSON(
+        [{ text: `Analiza este tiquet o código de referencia y deduce el comercio, cadena de procedencia, categoría (debe ser una de: Café y Comida, Supermercado, Hogar, Transporte, Ocio, Farmacia, Suscripciones), importe, fecha (YYYY-MM-DD) y explicación breve:\n\n${rawText}` }],
+        "Eres un experto analizador de tiquets de compra en España. Responde siempre en español con precisión.",
+        schema
+      );
+
+      document.getElementById("scan-loading").classList.add("hidden");
+
+      if (aiResult) {
+        openReceiptReview({
+          merchant: aiResult.merchant,
+          originChain: aiResult.originChain,
+          codeRef: extracted.codeRef,
+          rulePattern: extracted.rulePattern,
+          ruleType: "Referencia / Código aprendido",
+          confidence: "Inferido por IA",
+          reasoning: aiResult.reasoning,
+          amount: aiResult.amount || extracted.amount,
+          date: aiResult.date || extracted.date,
+          category: CATEGORIES.some(c => c.name === aiResult.category) ? aiResult.category : "Café y Comida",
+          payment: PAYMENT_METHODS.includes(aiResult.payment) ? aiResult.payment : "Tarjeta",
+          zone: aiResult.zone || "Comercio local"
+        });
+      } else {
+        // Fallback inteligente local si no hay conexión
+        const isBakery = /pan|obr|tahona|caf/i.test(rawText);
+        openReceiptReview({
+          merchant: isBakery ? "Obrador & Café Local" : "Comercio Detectado",
+          originChain: isBakery ? "Panadería / Cafetería" : "Establecimiento General",
+          codeRef: extracted.codeRef,
+          rulePattern: extracted.rulePattern,
+          ruleType: "Referencia de tiquet",
+          confidence: "Nuevo comercio",
+          reasoning: "Código extraído localmente. Confirma el nombre para guardarlo en tu catálogo.",
+          amount: extracted.amount,
+          date: extracted.date,
+          category: isBakery ? "Café y Comida" : "Supermercado",
+          payment: "Tarjeta",
+          zone: "Zona Centro"
+        });
+      }
+    }
+
+    // Procesamiento de imagen de tiquet con BarcodeDetector nativo + Gemini Multimodal
+    async function handleReceiptImageUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const previewBox = document.getElementById("receipt-preview-box");
+      const previewImg = document.getElementById("receipt-preview-img");
+      const statusEl = document.getElementById("barcode-detector-status");
+
+      const reader = new FileReader();
+      reader.onload = async function (e) {
+        const dataUrl = e.target.result;
+        previewImg.src = dataUrl;
+        previewBox.classList.remove("hidden");
+        statusEl.textContent = "Buscando códigos de barras/QR en la imagen...";
+
+        let detectedCodes = [];
+        try {
+          if ("BarcodeDetector" in window) {
+            const detector = new BarcodeDetector({
+              formats: ["ean_13", "ean_8", "qr_code", "code_128", "upc_a"]
+            });
+            const imgBitmap = await createImageBitmap(file);
+            const barcodes = await detector.detect(imgBitmap);
+            detectedCodes = barcodes.map(b => b.rawValue);
+          }
+        } catch (err) {
+          // Navegador sin soporte completo de BarcodeDetector
+        }
+
+        if (detectedCodes.length > 0) {
+          statusEl.textContent = `Código detectado en imagen: ${detectedCodes.join(", ")}`;
+        } else {
+          statusEl.textContent = "Analizando texto, NIF y código visual del tiquet con IA...";
+        }
+
+        document.getElementById("scan-loading").classList.remove("hidden");
+        document.getElementById("receipt-review-card").classList.add("hidden");
+
+        // Verificar primero si alguno de los códigos detectados ya está en catálogo
+        const matchedRule = detectedCodes.length > 0 ? matchMerchantInCatalog(detectedCodes.join(" ")) : null;
+
+        const base64Data = dataUrl.split(",")[1];
+        const schema = {
+          type: "OBJECT",
+          properties: {
+            merchant: { type: "STRING" },
+            originChain: { type: "STRING" },
+            codeRef: { type: "STRING" },
+            category: { type: "STRING" },
+            amount: { type: "NUMBER" },
+            date: { type: "STRING" },
+            payment: { type: "STRING" },
+            reasoning: { type: "STRING" },
+            zone: { type: "STRING" }
+          },
+          required: ["merchant", "originChain", "codeRef", "category", "amount", "date", "payment", "reasoning", "zone"]
+        };
+
+        const aiVision = await callGeminiJSON(
+          [
+            {
+              text: `Extrae los datos de este tiquet de compra. Códigos detectados por escáner: ${detectedCodes.join(", ") || "ninguno"}. Identifica comercio, cadena/procedencia, NIF o código de barras/tiquet visible, importe total, fecha (YYYY-MM-DD), método de pago y categoría (Café y Comida, Supermercado, Hogar, Transporte, Ocio, Farmacia, Suscripciones).`
+            },
+            {
+              inlineData: {
+                mimeType: file.type || "image/jpeg",
+                data: base64Data
+              }
+            }
+          ],
+          "Eres un lector OCR financiero experto en tiquets y códigos de barras.",
+          schema
+        );
+
+        document.getElementById("scan-loading").classList.add("hidden");
+
+        const today = new Date().toISOString().slice(0, 10);
+        if (aiVision) {
+          const finalMerchant = matchedRule ? matchedRule.merchant : aiVision.merchant;
+          const finalCode = detectedCodes[0] ? `EAN ${detectedCodes[0]}` : aiVision.codeRef;
+          openReceiptReview({
+            merchant: finalMerchant,
+            originChain: matchedRule ? matchedRule.chain : aiVision.originChain,
+            codeRef: finalCode,
+            rulePattern: detectedCodes[0] ? detectedCodes[0].slice(0, 7) : finalCode,
+            ruleType: detectedCodes[0] ? "Código de barras imagen" : "OCR / Referencia imagen",
+            confidence: matchedRule ? "Confirmado por catálogo/código" : "Inferido por IA",
+            reasoning: matchedRule
+              ? `Código de la foto reconocido automáticamente en tu catálogo (${matchedRule.merchant}).`
+              : aiVision.reasoning,
+            amount: aiVision.amount || 14.50,
+            date: aiVision.date || today,
+            category: matchedRule ? matchedRule.category : (CATEGORIES.some(c => c.name === aiVision.category) ? aiVision.category : "Supermercado"),
+            payment: PAYMENT_METHODS.includes(aiVision.payment) ? aiVision.payment : "Tarjeta",
+            zone: aiVision.zone || "Comercio escaneado"
+          });
+        } else {
+          openReceiptReview({
+            merchant: matchedRule ? matchedRule.merchant : "Comercio (Foto Tiquet)",
+            originChain: matchedRule ? matchedRule.chain : "Tiquet escaneado",
+            codeRef: detectedCodes[0] || "IMG-" + Math.floor(1000 + Math.random() * 9000),
+            rulePattern: detectedCodes[0] || "IMG-TIQUET",
+            ruleType: "Captura tiquet",
+            confidence: matchedRule ? "Confirmado por catálogo/código" : "Nuevo comercio",
+            reasoning: "Imagen cargada. Revisa el importe y comercio antes de guardar.",
+            amount: 18.00,
+            date: today,
+            category: matchedRule ? matchedRule.category : "Supermercado",
+            payment: "Tarjeta",
+            zone: "Local"
+          });
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Modo C: Registro rápido en lenguaje natural
+    async function analyzeNaturalLanguageExpense() {
+      const sentence = document.getElementById("nlp-expense-input").value.trim();
+      if (!sentence) {
+        showToast("Escribe una frase describiendo tu gasto.");
+        return;
+      }
+
+      document.getElementById("scan-loading").classList.remove("hidden");
+      document.getElementById("receipt-review-card").classList.add("hidden");
+
+      const schema = {
+        type: "OBJECT",
+        properties: {
+          merchant: { type: "STRING" },
+          originChain: { type: "STRING" },
+          category: { type: "STRING" },
+          amount: { type: "NUMBER" },
+          date: { type: "STRING" },
+          payment: { type: "STRING" },
+          reasoning: { type: "STRING" }
+        },
+        required: ["merchant", "originChain", "category", "amount", "date", "payment", "reasoning"]
+      };
+
+      const today = new Date().toISOString().slice(0, 10);
+      const aiParsed = await callGeminiJSON(
+        [{ text: `Hoy es ${today}. Convierte esta frase de gasto en datos estructurados: "${sentence}"` }],
+        "Extrae comercio, categoría (Café y Comida, Supermercado, Hogar, Transporte, Ocio, Farmacia, Suscripciones), importe numérico, fecha YYYY-MM-DD y método de pago (Tarjeta, Apple Pay / Móvil, Efectivo, Domiciliado).",
+        schema
+      );
+
+      document.getElementById("scan-loading").classList.add("hidden");
+
+      if (aiParsed) {
+        openReceiptReview({
+          merchant: aiParsed.merchant,
+          originChain: aiParsed.originChain,
+          codeRef: "VOZ/TEXTO-IA",
+          rulePattern: aiParsed.merchant.toUpperCase().slice(0, 10),
+          ruleType: "Alias comercio",
+          confidence: "Inferido por IA",
+          reasoning: aiParsed.reasoning,
+          amount: aiParsed.amount,
+          date: aiParsed.date || today,
+          category: CATEGORIES.some(c => c.name === aiParsed.category) ? aiParsed.category : "Café y Comida",
+          payment: PAYMENT_METHODS.includes(aiParsed.payment) ? aiParsed.payment : "Tarjeta",
+          zone: "Registro rápido"
+        });
+      } else {
+        const extracted = extractBasicFieldsFromText(sentence);
+        openReceiptReview({
+          merchant: "Gasto rápido",
+          originChain: "Registro manual",
+          codeRef: "TEXTO-LOCAL",
+          rulePattern: "GASTO-RAPIDO",
+          ruleType: "Alias",
+          confidence: "Nuevo comercio",
+          reasoning: "Importe extraído de tu frase. Confirma los detalles.",
+          amount: extracted.amount,
+          date: today,
+          category: "Café y Comida",
+          payment: "Tarjeta",
+          zone: "Local"
+        });
+      }
+    }
+
+    function openReceiptReview(draft) {
+      pendingReceiptDraft = draft;
+      document.getElementById("review-confidence-badge").textContent = draft.confidence;
+      document.getElementById("review-origin-chain").textContent = draft.originChain;
+      document.getElementById("review-code-ref").textContent = draft.codeRef;
+      document.getElementById("review-reasoning-box").textContent = draft.reasoning;
+
+      document.getElementById("review-merchant").value = draft.merchant;
+      document.getElementById("review-amount").value = draft.amount;
+      document.getElementById("review-date").value = draft.date;
+      document.getElementById("review-category").value = draft.category;
+      document.getElementById("review-payment").value = draft.payment;
+      document.getElementById("review-remember-rule").checked = true;
+
+      document.getElementById("receipt-review-card").classList.remove("hidden");
+      lucide.createIcons();
+    }
+
+    function cancelReceiptReview() {
+      pendingReceiptDraft = null;
+      document.getElementById("receipt-review-card").classList.add("hidden");
+    }
+
+    function confirmAndSaveReceipt() {
+      if (!pendingReceiptDraft) return;
+
+      const merchant = document.getElementById("review-merchant").value.trim() || "Comercio";
+      const amount = parseFloat(document.getElementById("review-amount").value) || 0;
+      const date = document.getElementById("review-date").value || new Date().toISOString().slice(0, 10);
+      const category = document.getElementById("review-category").value;
+      const payment = document.getElementById("review-payment").value;
+      const rememberRule = document.getElementById("review-remember-rule").checked;
+
+      // Guardar regla en catálogo local si el usuario marcó el interruptor
+      if (rememberRule && pendingReceiptDraft.rulePattern) {
+        const exists = appState.merchantCatalog.some(r => r.pattern.toUpperCase() === pendingReceiptDraft.rulePattern.toUpperCase());
+        if (!exists) {
+          appState.merchantCatalog.unshift({
+            id: "rule-" + Date.now(),
+            pattern: pendingReceiptDraft.rulePattern,
+            type: pendingReceiptDraft.ruleType || "Código / Ref",
+            merchant,
+            chain: pendingReceiptDraft.originChain || merchant,
+            category,
+            zone: pendingReceiptDraft.zone || "Comercio habitual"
+          });
+        }
+      }
+
+      // Guardar gasto
+      appState.expenses.unshift({
+        id: "exp-" + Date.now(),
+        merchant,
+        originChain: pendingReceiptDraft.originChain || merchant,
+        amount,
+        date,
+        category,
+        payment,
+        codeRef: pendingReceiptDraft.codeRef,
+        confidence: rememberRule ? "Confirmado por catálogo/código" : pendingReceiptDraft.confidence,
+        zone: pendingReceiptDraft.zone || "Zona local"
+      });
+
+      saveState();
+      pendingReceiptDraft = null;
+      document.getElementById("receipt-review-card").classList.add("hidden");
+      document.getElementById("barcode-ref-input").value = "";
+      document.getElementById("nlp-expense-input").value = "";
+
+      showToast(rememberRule
+        ? `Gasto en ${merchant} guardado y código recordado para futuras compras.`
+        : `Gasto en ${merchant} registrado.`
+      );
+      switchTab("explore");
+    }
+
+    function renderMerchantCatalog() {
+      document.getElementById("catalog-count").textContent = `${appState.merchantCatalog.length} reglas`;
+      const list = document.getElementById("merchant-catalog-list");
+      list.innerHTML = appState.merchantCatalog.map(rule => `
+        <div class="flex items-center justify-between bg-cream-50 rounded-xl px-3 py-2 border border-cream-300/70 text-xs">
+          <div class="min-w-0">
+            <p class="font-semibold text-espresso-800 truncate">${rule.merchant}</p>
+            <p class="text-[10px] text-espresso-600 font-mono truncate">${rule.type}: ${rule.pattern}</p>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-cream-200 text-espresso-800 text-[10px] font-semibold shrink-0">${rule.category}</span>
+        </div>
+      `).join("");
+    }
+
+    // =========================================================
+    // VISTA 4: PLANES DE AHORRO MÚLTIPLES Y VISTA DETALLE
+    // =========================================================
+    function estimateMonthsRemaining(plan) {
+      const left = Math.max(0, plan.target - plan.saved);
+      if (left === 0) return "¡Objetivo cumplido!";
+      if (!plan.monthly || plan.monthly <= 0) return "Sin ritmo mensual";
+      const months = Math.ceil(left / plan.monthly);
+      return `~${months} ${months === 1 ? "mes" : "meses"} restantes`;
+    }
+
+    function renderPlansView() {
+      const totalSaved = appState.plans.reduce((sum, p) => sum + Number(p.saved), 0);
+      const activeMonthly = appState.plans
+        .filter(p => p.status === "active")
+        .reduce((sum, p) => sum + Number(p.monthly), 0);
+
+      document.getElementById("plans-total-saved").textContent = formatEUR(totalSaved);
+      document.getElementById("plans-monthly-commitment").textContent = `Ritmo mensual activo: ${activeMonthly.toLocaleString("es-ES")} €/mes`;
+
+      const container = document.getElementById("plans-full-list");
+      container.innerHTML = appState.plans.map(plan => {
+        const pct = Math.min(100, Math.round((plan.saved / plan.target) * 100));
+        const stars = "★".repeat(plan.priority) + "☆".repeat(5 - plan.priority);
+        const isActive = plan.status === "active";
+
+        return `
+          <div onclick="openPlanDetail('${plan.id}')" class="cursor-pointer bg-cream-100 hover:bg-cream-200/60 rounded-[26px] p-4 border border-cream-200 shadow-card space-y-3 transition">
+            <div class="flex items-start justify-between">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs text-latte-500 tracking-wider">${stars}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isActive ? 'bg-espresso-800 text-cream-50' : 'bg-cream-200 text-espresso-700'}">
+                    ${isActive ? 'Activo' : 'Pausado'}
+                  </span>
+                </div>
+                <h3 class="font-serif font-bold text-base text-espresso-800 mt-1">${plan.name}</h3>
+                <p class="text-[11px] text-espresso-600">Meta: ${plan.deadline} · ${estimateMonthsRemaining(plan)}</p>
+              </div>
+              <div class="w-9 h-9 rounded-full bg-cream-50 border border-cream-300 flex items-center justify-center text-espresso-800">
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-bold text-espresso-900">${formatEUR(plan.saved)} <span class="font-normal text-espresso-600">de ${plan.target.toLocaleString("es-ES")} €</span></span>
+                <span class="font-bold text-espresso-800">${pct}%</span>
+              </div>
+              <div class="w-full h-2.5 bg-cream-200 rounded-full overflow-hidden">
+                <div class="progress-fill h-full bg-espresso-800 rounded-full" style="width:${pct}%"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openPlanDetail(planId) {
+      selectedPlanId = planId;
+      switchTab("plan-detail");
+    }
+
+    function renderPlanDetailView() {
+      const plan = appState.plans.find(p => p.id === selectedPlanId);
+      if (!plan) return;
+
+      const pct = Math.min(100, Math.round((plan.saved / plan.target) * 100));
+      const stars = "★".repeat(plan.priority) + "☆".repeat(5 - plan.priority);
+      const isActive = plan.status === "active";
+
+      document.getElementById("detail-plan-stars").textContent = stars;
+      document.getElementById("detail-plan-badge").textContent = isActive ? "Activo" : "Pausado";
+      document.getElementById("detail-toggle-status-btn").textContent = isActive ? "Pausar plan" : "Reactivar plan";
+      document.getElementById("detail-plan-amounts").innerHTML = `${plan.saved.toLocaleString("es-ES")} € <span class="text-sm font-normal text-latte-300">/ ${plan.target.toLocaleString("es-ES")} €</span>`;
+      document.getElementById("detail-plan-title").textContent = plan.name;
+      document.getElementById("detail-plan-meta").textContent = `Meta: ${plan.deadline} · Ritmo: ${plan.monthly} €/mes · ${estimateMonthsRemaining(plan)}`;
+      document.getElementById("detail-plan-percent").textContent = `${pct}%`;
+      document.getElementById("detail-plan-bar").style.width = `${pct}%`;
+
+      const histEl = document.getElementById("detail-plan-history");
+      histEl.innerHTML = plan.history.map(item => `
+        <div class="flex items-center justify-between bg-cream-50 rounded-2xl px-3.5 py-2.5 border border-cream-300/70 text-xs">
+          <div>
+            <p class="font-semibold text-espresso-800">${item.note}</p>
+            <p class="text-[10px] text-espresso-600">${item.date}</p>
+          </div>
+          <span class="font-bold text-espresso-800">+${formatEUR(item.amount)}</span>
+        </div>
+      `).join("");
+    }
+
+    function toggleSelectedPlanStatus() {
+      const plan = appState.plans.find(p => p.id === selectedPlanId);
+      if (!plan) return;
+      plan.status = plan.status === "active" ? "paused" : "active";
+      saveState();
+      renderPlanDetailView();
+      showToast(plan.status === "active" ? "Plan reactivado." : "Plan pausado temporalmente.");
+    }
+
+    function contributeToSelectedPlan(amount, customNote) {
+      const plan = appState.plans.find(p => p.id === selectedPlanId);
+      if (!plan) return;
+      plan.saved = Number(plan.saved) + Number(amount);
+      plan.history.unshift({
+        date: new Date().toISOString().slice(0, 10),
+        amount: Number(amount),
+        note: customNote || "Aportación rápida"
+      });
+      saveState();
+      renderAll();
+      showToast(`+${formatEUR(amount)} añadidos a "${plan.name}".`);
+    }
+
+    function contributeCustomToSelectedPlan() {
+      document.getElementById("custom-contribution-row").classList.toggle("hidden");
+    }
+
+    function submitCustomContribution() {
+      const val = parseFloat(document.getElementById("custom-contribution-input").value);
+      if (!val || val <= 0) return;
+      contributeToSelectedPlan(val, "Aportación personalizada");
+      document.getElementById("custom-contribution-input").value = "";
+      document.getElementById("custom-contribution-row").classList.add("hidden");
+    }
+
+    function openNewPlanModal() {
+      document.getElementById("new-plan-deadline").value = "2026-10-01";
+      document.getElementById("modal-new-plan").classList.remove("hidden");
+    }
+
+    function closeNewPlanModal() {
+      document.getElementById("modal-new-plan").classList.add("hidden");
+    }
+
+    function createNewPlan() {
+      const name = document.getElementById("new-plan-name").value.trim();
+      const target = parseFloat(document.getElementById("new-plan-target").value);
+      const monthly = parseFloat(document.getElementById("new-plan-monthly").value) || 50;
+      const deadline = document.getElementById("new-plan-deadline").value || "2026-12-01";
+      const priority = parseInt(document.getElementById("new-plan-priority").value, 10) || 4;
+
+      if (!name || !target || target <= 0) {
+        showToast("Escribe un nombre y un objetivo válido.");
+        return;
+      }
+
+      appState.plans.unshift({
+        id: "plan-" + Date.now(),
+        name,
+        target,
+        saved: 0,
+        monthly,
+        deadline,
+        priority,
+        status: "active",
+        history: [
+          { date: new Date().toISOString().slice(0, 10), amount: 0, note: "Plan creado" }
+        ]
+      });
+
+      saveState();
+      closeNewPlanModal();
+      document.getElementById("new-plan-name").value = "";
+      document.getElementById("new-plan-target").value = "";
+      renderAll();
+      showToast(`Plan "${name}" creado con éxito.`);
+    }
+
+    // =========================================================
+    // VISTA 5: ASISTENTE IA, SIMULADOR "Y SI...", FUGAS Y MAPA
+    // =========================================================
+    async function runWhatIfSimulation(presetQuestion) {
+      const inputEl = document.getElementById("whatif-input");
+      const question = presetQuestion || inputEl.value.trim();
+      if (!question) {
+        showToast("Escribe una pregunta o escenario para simular.");
+        return;
+      }
+      if (presetQuestion) inputEl.value = presetQuestion;
+
+      const loadingEl = document.getElementById("whatif-loading");
+      const responseTextEl = document.getElementById("whatif-response-text");
+      loadingEl.classList.remove("hidden");
+
+      const totalSpent = appState.expenses.reduce((s, e) => s + e.amount, 0);
+      const remaining = Math.max(0, appState.monthlyBudget - totalSpent);
+      const plansContext = appState.plans.map(p =>
+        `${p.name}: ahorrados ${p.saved}€ de ${p.target}€ (ritmo ${p.monthly}€/mes, estado ${p.status})`
+      ).join("; ");
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+      const payload = {
+        contents: [{
+          role: "user",
+          parts: [{
+            text: `Contexto financiero actual del usuario:\n- Presupuesto mensual: ${appState.monthlyBudget}€\n- Gastado este mes: ${totalSpent.toFixed(2)}€\n- Margen libre restante: ${remaining.toFixed(2)}€\n- Planes de ahorro: ${plansContext}\n\nPregunta de simulación del usuario: "${question}"\n\nResponde en español en máximo 3 frases claras, amables y con cifras concretas sobre impacto en margen y fechas de cumplimiento.`
+          }]
+        }],
+        systemInstruction: {
+          parts: [{ text: "Eres el coach financiero de Calma & Caja. Tono cercano, sereno, práctico y sin juzgar." }]
+        }
+      };
+
+      let answer = null;
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          const data = await res.json();
+          answer = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        }
+      } catch (e) {
+        // Fallback local calculado
+      }
+
+      loadingEl.classList.add("hidden");
+
+      if (answer) {
+        responseTextEl.textContent = answer;
+      } else {
+        // Simulación determinista local con números reales
+        const numMatch = question.match(/(\d+(?:[.,]\d+)?)/);
+        const amount = numMatch ? parseFloat(numMatch[1].replace(",", ".")) : 100;
+        if (/subo|ahorr|plan|viaje/i.test(question)) {
+          const tripPlan = appState.plans[1] || appState.plans[0];
+          const newMonthly = tripPlan.monthly + amount;
+          const left = Math.max(0, tripPlan.target - tripPlan.saved);
+          const months = Math.max(1, Math.ceil(left / newMonthly));
+          responseTextEl.textContent = `Si sumas +${amount} €/mes a "${tripPlan.name}" (${newMonthly} €/mes en total), completarías los ${left.toFixed(0)} € restantes en aproximadamente ${months} ${months === 1 ? 'mes' : 'meses'} manteniendo un margen mensual cómodo.`;
+        } else {
+          const newRemaining = remaining - amount;
+          responseTextEl.textContent = newRemaining >= 0
+            ? `Si realizas ese gasto de ${amount.toFixed(2)} €, tu margen libre del mes pasaría de ${remaining.toFixed(2)} € a ${newRemaining.toFixed(2)} €. Es asumible sin tocar tus planes de ahorro si moderas pequeños extras esta semana.`
+            : `Ese gasto de ${amount.toFixed(2)} € superaría tu presupuesto mensual libre por ${Math.abs(newRemaining).toFixed(2)} €. Podrías compensarlo pausando 1 mes una aportación flexible o aplicando el reto de Semana Tranquila.`;
+        }
+      }
+    }
+
+    function redirectLeakToPlan(amount, label) {
+      const targetPlan = appState.plans.find(p => p.status === "active") || appState.plans[0];
+      if (!targetPlan) return;
+      targetPlan.saved += amount;
+      targetPlan.history.unshift({
+        date: new Date().toISOString().slice(0, 10),
+        amount,
+        note: `Ahorro redirigido (${label})`
+      });
+      saveState();
+      renderAll();
+      showToast(`+${formatEUR(amount)} redirigidos a "${targetPlan.name}".`);
+    }
+
+    function toggleQuietWeekTask(id) {
+      const task = appState.quietWeekTasks.find(t => t.id === id);
+      if (!task) return;
+      task.done = !task.done;
+      saveState();
+      renderAIView();
+    }
+
+    function renderAIView() {
+      // Tarjetas comparativas de fugas (Wireframe 8)
+      const subsTotal = appState.expenses
+        .filter(e => e.category === "Suscripciones")
+        .reduce((s, e) => s + e.amount, 0) || 24.98;
+      const coffeeTotal = appState.expenses
+        .filter(e => e.category === "Café y Comida")
+        .reduce((s, e) => s + e.amount, 0) || 18.50;
+
+      const leaksGrid = document.getElementById("leaks-cards-grid");
+      leaksGrid.innerHTML = `
+        <div class="bg-cream-100 rounded-[24px] p-3.5 border border-cream-200 flex flex-col justify-between space-y-2.5">
+          <div>
+            <span class="text-[10px] font-bold uppercase text-espresso-600">Suscripciones</span>
+            <p class="font-serif font-bold text-lg text-espresso-800 mt-0.5">${formatEUR(subsTotal)}<span class="text-xs font-normal">/mes</span></p>
+            <p class="text-[11px] text-espresso-600 mt-1 leading-snug">Si optimizas 1 servicio poco usado liberarías ~12 €/mes.</p>
+          </div>
+          <button onclick="redirectLeakToPlan(12, 'Suscripción optimizada')" class="w-full py-2 rounded-full bg-espresso-800 text-cream-50 text-[11px] font-semibold">
+            Mover 12 € a plan
+          </button>
+        </div>
+
+        <div class="bg-cream-100 rounded-[24px] p-3.5 border border-cream-200 flex flex-col justify-between space-y-2.5">
+          <div>
+            <span class="text-[10px] font-bold uppercase text-espresso-600">Antojos / Café</span>
+            <p class="font-serif font-bold text-lg text-espresso-800 mt-0.5">${formatEUR(coffeeTotal)}</p>
+            <p class="text-[11px] text-espresso-600 mt-1 leading-snug">Redirigir 2 cafés de esta semana suma +8 € directos a tu meta.</p>
+          </div>
+          <button onclick="redirectLeakToPlan(8, 'Reto café semanal')" class="w-full py-2 rounded-full bg-latte-400/50 hover:bg-latte-400/70 text-espresso-900 text-[11px] font-semibold">
+            Mover 8 € a plan
+          </button>
+        </div>
+      `;
+
+      // Checklist Semana Tranquila
+      const doneCount = appState.quietWeekTasks.filter(t => t.done).length;
+      document.getElementById("challenge-progress-label").textContent = `${doneCount}/${appState.quietWeekTasks.length}`;
+      const checklistEl = document.getElementById("quiet-week-checklist");
+      checklistEl.innerHTML = appState.quietWeekTasks.map(task => `
+        <label onclick="toggleQuietWeekTask('${task.id}')" class="flex items-center gap-3 p-2.5 rounded-2xl bg-cream-50 border border-cream-300/80 cursor-pointer">
+          <div class="w-5 h-5 rounded-md flex items-center justify-center ${task.done ? 'bg-espresso-800 text-cream-50' : 'border border-espresso-600'}">
+            ${task.done ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+          </div>
+          <span class="text-xs ${task.done ? 'line-through text-espresso-600' : 'text-espresso-800 font-medium'}">${task.text}</span>
+        </label>
+      `).join("");
+
+      // Mapa y distribución de comercios (Wireframe 9)
+      document.getElementById("map-rules-badge").textContent = `${appState.merchantCatalog.length} reglas activas`;
+      const merchantStats = {};
+      appState.expenses.forEach(exp => {
+        if (!merchantStats[exp.merchant]) {
+          merchantStats[exp.merchant] = {
+            merchant: exp.merchant,
+            total: 0,
+            count: 0,
+            zone: exp.zone || "Centro",
+            codeRef: exp.codeRef || ""
+          };
+        }
+        merchantStats[exp.merchant].total += exp.amount;
+        merchantStats[exp.merchant].count += 1;
+      });
+
+      const topMerchants = Object.values(merchantStats)
+        .sort((a, b) => b.total - a.total)
+        .slice(0, 3);
+
+      const pinCoords = [
+        { top: "32%", left: "38%" },
+        { top: "48%", left: "66%" },
+        { top: "62%", left: "26%" }
+      ];
+
+      document.getElementById("map-pins-overlay").innerHTML = topMerchants.map((m, i) => `
+        <div style="top:${pinCoords[i].top}; left:${pinCoords[i].left};" class="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+          <div class="px-2 py-0.5 rounded-full bg-espresso-800 text-cream-50 text-[10px] font-bold shadow-card whitespace-nowrap">
+            ${m.merchant.split(" ")[0]} · ${Math.round(m.total)}€
+          </div>
+          <div class="w-2.5 h-2.5 rotate-45 bg-espresso-800 -mt-1.5"></div>
+        </div>
+      `).join("");
+
+      document.getElementById("map-merchants-summary").innerHTML = topMerchants.map(m => `
+        <div class="flex items-center justify-between bg-cream-50 rounded-2xl px-3.5 py-2.5 border border-cream-300/70 text-xs">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-7 h-7 rounded-full bg-espresso-800 text-cream-50 flex items-center justify-center shrink-0">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+            </div>
+            <div class="min-w-0">
+              <p class="font-semibold text-espresso-800 truncate">${m.merchant}</p>
+              <p class="text-[10px] text-espresso-600 truncate">${m.zone} · ${m.count} ${m.count === 1 ? 'tiquet' : 'tiquets'}</p>
+            </div>
+          </div>
+          <span class="font-bold text-espresso-900 shrink-0">${formatEUR(m.total)}</span>
+        </div>
+      `).join("");
+    }
+
+    // =========================================================
+    // MODAL DE PRESUPUESTO MENSUAL
+    // =========================================================
+    function openBudgetModal() {
+      document.getElementById("budget-modal-input").value = appState.monthlyBudget;
+      document.getElementById("modal-budget").classList.remove("hidden");
+    }
+
+    function closeBudgetModal() {
+      document.getElementById("modal-budget").classList.add("hidden");
+    }
+
+    function saveBudget() {
+      const val = parseFloat(document.getElementById("budget-modal-input").value);
+      if (!val || val <= 0) return;
+      appState.monthlyBudget = val;
+      saveState();
+      closeBudgetModal();
+      renderAll();
+      showToast(`Presupuesto actualizado a ${formatEUR(val)}.`);
+    }
+
+    // Inicializar iconos y vistas al cargar la página
+    window.addEventListener("DOMContentLoaded", () => {
+      renderAll();
+    });
+  </script>
+</body>
+</html>
